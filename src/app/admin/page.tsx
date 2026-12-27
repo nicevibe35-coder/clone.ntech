@@ -33,7 +33,7 @@ export default async function AdminPage() {
     .limit(50);
   if (error) throw new Error(`admin reports: ${error.message}`);
 
-  const queue: ReportRow[] = (reports ?? []).map((r) => {
+  const queue: ReportRow[] = ((reports ?? []) as { id: string; post_id: string | null; comment_id: string | null; project_id: string | null; reason: string; status: ReportRow['status']; created_at: string }[]).map((r) => {
     const kind: ReportRow['kind'] = r.post_id ? 'post' : r.comment_id ? 'comment' : 'project';
     const target_id = (r.post_id ?? r.comment_id ?? r.project_id) as string;
     return { id: r.id, kind, target_id, reason: r.reason, status: r.status, created_at: r.created_at };
@@ -46,7 +46,7 @@ export default async function AdminPage() {
       .select('id, action, target_type, created_at')
       .order('created_at', { ascending: false })
       .limit(50);
-    auditRows = data ?? [];
+    auditRows = (data ?? []) as typeof auditRows;
   }
 
   return (

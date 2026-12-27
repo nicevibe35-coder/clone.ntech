@@ -31,7 +31,7 @@ export async function createProjectAction(_prev: ActionState, formData: FormData
       .select('id')
       .single();
     if (error || !data) return failure(friendlyDbMessage(error ?? { message: 'no row' }));
-    projectId = data.id as string;
+    projectId = (data as { id: string }).id;
   } catch (error) {
     return genericFailure('createProject', error);
   }

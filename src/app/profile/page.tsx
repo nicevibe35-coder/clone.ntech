@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Container } from '@/components/layout/Container';
 import { Card } from '@/components/ui/Card';
+import { completedLessonIds } from '@/features/courses/queries';
 import { requireViewer } from '@/lib/auth';
 import { createOfflineServerClient } from '@/lib/offline/client';
 import { ProfileForm } from '@/features/profile/components/ProfileForm';
 import { AvatarForm } from '@/features/profile/components/AvatarForm';
 import { signOutAction } from '@/features/auth/actions';
 import { Button } from '@/components/ui/Button';
-import { formatDate } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Your profile' };
 
@@ -23,11 +23,10 @@ export default async function ProfilePage() {
     );
   }
 
-  const supabase = await createOfflineServerClient();
-  const { data: progress } = await supabase.from('lesson_progress').select('lesson_id').eq('user_id', viewer.userId);
-  const completed = progress?.length ?? 0;
+  const offlineClient = await createOfflineServerClient();
+  const completed = (await completedLessonIds(viewer.userId)).size;
   const avatarUrl = profile.avatar_path
-    ? supabase.storage.from('avatars').getPublicUrl(profile.avatar_path).data.publicUrl
+    ? offlineClient.storage.from('avatars').getPublicUrl(profile.avatar_path).data.publicUrl
     : null;
 
   return (
@@ -39,7 +38,7 @@ export default async function ProfilePage() {
         <Card className="flex flex-col gap-4">
           <div className="flex items-center gap-4">
             {avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- public Supabase Storage URL, size set in CSS
+              // eslint-disable-next-line @next/next/no-img-element -- local data URL, size set in CSS
               <img src={avatarUrl} alt="" className="h-20 w-20 rounded-full border border-neutral-300 object-cover" />
             ) : (
               <div aria-hidden="true" className="flex h-20 w-20 items-center justify-center rounded-full border border-neutral-300 text-2xl">

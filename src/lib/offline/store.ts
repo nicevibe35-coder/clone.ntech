@@ -18,6 +18,7 @@ const initialTables: OfflineTables = {
       website: null,
       avatar_path: null,
       role: 'admin',
+      email: 'demo@ntech.local',
       created_at: '2025-01-10T10:00:00.000Z',
     },
     {
@@ -95,5 +96,5 @@ export function resetOfflineTables(): void {
 }
 
 export function addOfflineProfile(profile: OfflineRow): void {
-  offlineTables.profiles.push(profile);
+  (offlineTables.profiles ??= []).push(profile);
 }

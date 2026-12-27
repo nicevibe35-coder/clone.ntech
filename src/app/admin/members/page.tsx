@@ -34,7 +34,7 @@ export default async function MembersPage() {
             </tr>
           </thead>
           <tbody>
-            {(members ?? []).map((member) => (
+            {((members ?? []) as { id: string; username: string; display_name: string; role: string }[]).map((member) => (
               <tr key={member.id} className="border-b border-neutral-200 align-middle">
                 <td className="py-3 pr-4">
                   <span className="font-semibold">{member.display_name}</span>{' '}

@@ -13,9 +13,9 @@ export default async function CoursesPage() {
   const tracks = await listTracks();
   const done = await completedLessonIds(viewer?.userId ?? null);
 
-  const supabase = await createOfflineServerClient();
-  const { data: lessons } = await supabase.from('lessons').select('id, track_id');
-  const lessonRows = (lessons ?? []) as { id: string; track_id: string }[];
+  const offlineClient = await createOfflineServerClient();
+  const { data: lessons } = await offlineClient.from('lessons').select('id, track_id');
+  const lessonRows = (lessons ?? []) as unknown as { id: string; track_id: string }[];
 
   return (
     <Container>

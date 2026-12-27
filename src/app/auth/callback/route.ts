@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { safeNextPath } from '@/lib/auth';
 import { createOfflineServerClient } from '@/lib/offline/client';
 
-// Receives the link from confirmation and password-reset emails and exchanges it for a session.
+// Receives the local confirmation/reset route and resumes the offline demo session.
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');

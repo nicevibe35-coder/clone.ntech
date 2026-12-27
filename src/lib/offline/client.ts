@@ -2,7 +2,8 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { addOfflineProfile, offlineDemoUserId, offlineTables, type OfflineRow } from './store';
 
-type OfflineResult = { data: OfflineRow | OfflineRow[] | null; error: null };
+type OfflineError = { message: string; code?: string };
+type OfflineResult = { data: OfflineRow | OfflineRow[] | null; error: OfflineError | null };
 type Filter = { column: string; values: unknown[]; operator: 'eq' | 'in' };
 
 const cookieNames = {
@@ -14,6 +15,10 @@ const cookieNames = {
 const fileStore = globalThis as typeof globalThis & { __ntechOfflineFiles?: Map<string, { type: string; data: string }> };
 const offlineFiles = (fileStore.__ntechOfflineFiles ??= new Map());
 
+function tableRows(name: string): OfflineRow[] {
+  return (offlineTables[name] ??= []);
+}
+
 export async function createOfflineServerClient() {
   const cookieStore = await cookies();
 
@@ -23,10 +28,10 @@ export async function createOfflineServerClient() {
     },
     async rpc(name: string, args: OfflineRow) {
       if (name === 'set_member_role') {
-        const profile = offlineTables.profiles.find((row) => row.id === args.target_id);
+        const profile = tableRows('profiles').find((row) => row.id === args.target_id);
         if (profile) {
           profile.role = args.new_role;
-          offlineTables.audit_log.push({
+          tableRows('audit_log').push({
             id: Date.now(),
             action: 'member_role_changed',
             target_type: 'profile',
@@ -53,7 +58,14 @@ export async function createOfflineServerClient() {
           error: null,
         };
       },
-      async signUp({ email, options }: { email: string; password: string; options?: { data?: OfflineRow } }) {
+      async signUp({
+        email,
+        options,
+      }: {
+        email: string;
+        password: string;
+        options?: { data?: OfflineRow; emailRedirectTo?: string };
+      }): Promise<{ data: { user: { id: string; email: string }; session: { access_token: string } }; error: OfflineError | null }> {
         const id = crypto.randomUUID();
         const profile = {
           id,
@@ -63,6 +75,7 @@ export async function createOfflineServerClient() {
           website: null,
           avatar_path: null,
           role: 'member',
+          email,
           created_at: new Date().toISOString(),
         };
         addOfflineProfile(profile);
@@ -71,25 +84,33 @@ export async function createOfflineServerClient() {
         cookieStore.set(cookieNames.email, email, { httpOnly: true, sameSite: 'lax', path: '/' });
         return { data: { user: { id, email }, session: { access_token: 'offline-demo-session' } }, error: null };
       },
-      async signInWithPassword({ email }: { email: string; password: string }) {
+      async signInWithPassword({ email }: { email: string; password: string }): Promise<{ data: { user: { id: string; email: string } }; error: OfflineError | null }> {
+        const profile = tableRows('profiles').find((row) => row.email === email);
+        if (!profile) {
+          return { data: { user: { id: '', email } }, error: { message: 'Email or password is incorrect.' } };
+        }
         cookieStore.delete(cookieNames.signedOut);
-        cookieStore.set(cookieNames.userId, offlineDemoUserId, { httpOnly: true, sameSite: 'lax', path: '/' });
+        cookieStore.set(cookieNames.userId, String(profile.id), { httpOnly: true, sameSite: 'lax', path: '/' });
         cookieStore.set(cookieNames.email, email, { httpOnly: true, sameSite: 'lax', path: '/' });
         return { data: { user: { id: offlineDemoUserId, email } }, error: null };
       },
-      async signOut() {
+      async signOut(): Promise<{ error: OfflineError | null }> {
         cookieStore.set(cookieNames.signedOut, 'yes', { httpOnly: true, sameSite: 'lax', path: '/' });
         cookieStore.delete(cookieNames.userId);
         cookieStore.delete(cookieNames.email);
         return { error: null };
       },
-      async resetPasswordForEmail() {
+      async resetPasswordForEmail(_email: string, _options?: { redirectTo?: string }): Promise<{ data: OfflineRow; error: OfflineError | null }> {
+        void _email;
+        void _options;
         return { data: {}, error: null };
       },
-      async updateUser() {
+      async updateUser(_attributes: { password?: string }): Promise<{ data: OfflineRow; error: OfflineError | null }> {
+        void _attributes;
         return { data: {}, error: null };
       },
-      async exchangeCodeForSession() {
+      async exchangeCodeForSession(_code: string): Promise<{ data: OfflineRow; error: OfflineError | null }> {
+        void _code;
         cookieStore.delete(cookieNames.signedOut);
         cookieStore.set(cookieNames.userId, offlineDemoUserId, { httpOnly: true, sameSite: 'lax', path: '/' });
         return { data: {}, error: null };
@@ -98,7 +119,8 @@ export async function createOfflineServerClient() {
     storage: {
       from(bucket: string) {
         return {
-          async upload(path: string, file: File) {
+          async upload(path: string, file: File, options?: { contentType?: string; upsert?: boolean }) {
+            void options;
             offlineFiles.set(`${bucket}/${path}`, {
               type: file.type,
               data: Buffer.from(await file.arrayBuffer()).toString('base64'),
@@ -155,7 +177,7 @@ class OfflineQuery implements PromiseLike<OfflineResult> {
     return this;
   }
 
-  upsert(values: OfflineRow | OfflineRow[], options?: { onConflict?: string }): this {
+  upsert(values: OfflineRow | OfflineRow[], options?: { onConflict?: string; ignoreDuplicates?: boolean }): this {
     this.operation = 'upsert';
     this.payload = Array.isArray(values) ? values : [values];
     this.conflicts = options?.onConflict?.split(',').map((field) => field.trim()) ?? ['id'];
@@ -206,7 +228,7 @@ class OfflineQuery implements PromiseLike<OfflineResult> {
 
   private execute(): OfflineResult {
     if (this.result) return this.result;
-    const rows = (offlineTables[this.table] ??= []);
+    const rows = tableRows(this.table);
     const matches = (row: OfflineRow) =>
       this.filters.every(({ column, values, operator }) =>
         operator === 'eq' ? row[column] === values[0] : values.includes(row[column]),
@@ -231,15 +253,23 @@ class OfflineQuery implements PromiseLike<OfflineResult> {
           changed.push(row);
         }
       }
-      this.result = { data: this.oneRow ? this.project(changed[0] ?? null) : changed.map((row) => this.project(row)), error: null };
-      return this.result;
+      const result: OfflineResult = {
+        data: this.oneRow ? (this.project(changed[0] ?? null) as OfflineRow | null) : changed,
+        error: null,
+      };
+      this.result = result;
+      return result;
     }
 
     const matched = rows.filter(matches);
     if (this.operation === 'update') {
       for (const row of matched) Object.assign(row, this.payload[0]);
-      this.result = { data: this.oneRow ? this.project(matched[0] ?? null) : matched.map((row) => this.project(row)), error: null };
-      return this.result;
+      const result: OfflineResult = {
+        data: this.oneRow ? (this.project(matched[0] ?? null) as OfflineRow | null) : matched,
+        error: null,
+      };
+      this.result = result;
+      return result;
     }
     if (this.operation === 'delete') {
       const selected = new Set(matched);
@@ -262,9 +292,10 @@ class OfflineQuery implements PromiseLike<OfflineResult> {
     }
     if (this.rowRange) visible = visible.slice(this.rowRange[0], this.rowRange[1] + 1);
     if (this.maxRows !== undefined) visible = visible.slice(0, this.maxRows);
-    const data = visible.map((row) => this.project(row));
-    this.result = { data: this.oneRow ? data[0] ?? null : data, error: null };
-    return this.result;
+    const data = visible.map((row) => this.project(row)).filter((row): row is OfflineRow => row !== null);
+    const result: OfflineResult = { data: this.oneRow ? data[0] ?? null : data, error: null };
+    this.result = result;
+    return result;
   }
 
   private project(row: OfflineRow | null): OfflineRow | null {
@@ -274,6 +305,9 @@ class OfflineQuery implements PromiseLike<OfflineResult> {
     for (const field of fields) {
       const relation = /^(\w+):profiles![^(]+\(([^)]+)\)$/.exec(field);
       if (relation) {
+        const alias = relation[1];
+        const columns = relation[2];
+        if (!alias || !columns) continue;
         const foreignKey = this.table === 'projects'
           ? 'owner_id'
           : this.table === 'join_requests'
@@ -281,9 +315,9 @@ class OfflineQuery implements PromiseLike<OfflineResult> {
             : this.table === 'posts' || this.table === 'comments'
               ? 'author_id'
               : '';
-        const profile = offlineTables.profiles.find((item) => item.id === row[foreignKey]);
-        result[relation[1]] = profile
-          ? Object.fromEntries(relation[2].split(',').map((column) => column.trim()).filter((column) => column in profile).map((column) => [column, profile[column]]))
+        const profile = tableRows('profiles').find((item) => item.id === row[foreignKey]);
+        result[alias] = profile
+          ? Object.fromEntries(columns.split(',').map((column) => column.trim()).filter((column) => column in profile).map((column) => [column, profile[column]]))
           : null;
       } else if (field in row) {
         result[field] = row[field];

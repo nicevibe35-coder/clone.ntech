@@ -90,6 +90,8 @@ export async function deletePostAction(formData: FormData): Promise<void> {
 
   const supabase = await createOfflineServerClient();
   // Only the author (or staff) can delete. Policy enforces this; a refused delete simply removes nothing.
+  await supabase.from('comments').delete().eq('post_id', postId.data);
+  await supabase.from('post_likes').delete().eq('post_id', postId.data);
   const { error } = await supabase.from('posts').delete().eq('id', postId.data);
   if (error) console.error('[deletePost]', friendlyDbMessage(error));
   revalidatePath('/community');

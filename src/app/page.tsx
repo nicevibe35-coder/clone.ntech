@@ -56,7 +56,7 @@ export default function HomePage() {
         </p>
         <div className="mt-7 flex flex-wrap gap-3">
           <Link href="/courses" className={buttonClasses('primary')}>Explore courses</Link>
-          <Link href="/sign-up" className={buttonClasses('secondary')}>Create a free account</Link>
+          <Link href="/sign-in" className={buttonClasses('secondary')}>Open the offline demo</Link>
         </div>
       </section>
 
@@ -132,11 +132,11 @@ export default function HomePage() {
       <section className="rounded-xl border border-neutral-300 bg-neutral-50 px-5 py-8 text-center sm:px-8 sm:py-10">
         <h2 className="text-2xl font-bold">Ready to start learning?</h2>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-neutral-700">
-          Create an account to save lesson progress, join discussions, and take part in projects.
+          Explore the courses, post in the community, and try the project board with sample data.
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
-          <Link href="/sign-up" className={buttonClasses('primary')}>Create your account</Link>
-          <Link href="/sign-in" className={buttonClasses('secondary')}>Already a member? Sign in</Link>
+          <Link href="/sign-in" className={buttonClasses('primary')}>Open the offline demo</Link>
+          <Link href="/sign-up" className={buttonClasses('secondary')}>Create a local demo account</Link>
         </div>
       </section>
     </Container>

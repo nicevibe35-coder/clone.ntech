@@ -6,6 +6,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const compat = new FlatCompat({ baseDirectory: here });
 
 export default [
-  { ignores: ['.next/**', 'node_modules/**', 'coverage/**'] },
+  { ignores: ['.next/**', 'node_modules/**', 'coverage/**', 'next-env.d.ts'] },
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
 ];

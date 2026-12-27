@@ -12,7 +12,7 @@ export async function listTracks(): Promise<Track[]> {
     .select('id, slug, title, summary, level, position, status')
     .order('position', { ascending: true });
   if (error) throw new Error(`listTracks: ${error.message}`);
-  return (data ?? []) as Track[];
+  return (data ?? []) as unknown as Track[];
 }
 
 export async function getTrackBySlug(slug: string): Promise<{ track: Track; lessons: Lesson[] } | null> {
@@ -28,11 +28,11 @@ export async function getTrackBySlug(slug: string): Promise<{ track: Track; less
   const { data: lessons, error: lessonError } = await supabase
     .from('lessons')
     .select('id, track_id, slug, title, body_md, minutes, position, status')
-    .eq('track_id', (track as Track).id)
+    .eq('track_id', (track as unknown as Track).id)
     .order('position', { ascending: true });
   if (lessonError) throw new Error(`getTrackBySlug lessons: ${lessonError.message}`);
 
-  return { track: track as Track, lessons: (lessons ?? []) as Lesson[] };
+  return { track: track as unknown as Track, lessons: (lessons ?? []) as unknown as Lesson[] };
 }
 
 export async function getLessonPage(trackSlug: string, lessonSlug: string) {
@@ -53,7 +53,7 @@ export async function getLessonPage(trackSlug: string, lessonSlug: string) {
   return {
     track: found.track,
     lesson,
-    exercises: (exercises ?? []) as Exercise[],
+    exercises: (exercises ?? []) as unknown as Exercise[],
     previous: index > 0 ? found.lessons[index - 1] ?? null : null,
     next: index < found.lessons.length - 1 ? found.lessons[index + 1] ?? null : null,
     lessons: found.lessons,
@@ -66,5 +66,5 @@ export async function completedLessonIds(userId: string | null): Promise<Set<str
   const supabase = await createOfflineServerClient();
   const { data, error } = await supabase.from('lesson_progress').select('lesson_id').eq('user_id', userId);
   if (error) throw new Error(`completedLessonIds: ${error.message}`);
-  return new Set((data ?? []).map((row) => String((row as { lesson_id: string }).lesson_id)));
+  return new Set(((data ?? []) as unknown as { lesson_id: string }[]).map((row) => row.lesson_id));
 }
